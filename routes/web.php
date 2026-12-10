@@ -1,18 +1,11 @@
+
 <?php
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\TaskController;
 
 Route::get('/', function () {
-    return view('welcome');
+    return redirect()->route('tasks.index');
 });
 
-Route::get('/tasks', [TaskController::class, 'index']);
-
-Route::get('/about', function () {
-    return view('about.about');
-});
-
-Route::get('/', function(){
-    return view('tasks.index');
-});
+Route::resource('tasks', TaskController::class);
