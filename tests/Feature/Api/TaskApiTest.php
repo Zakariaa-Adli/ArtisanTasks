@@ -242,4 +242,45 @@ class TaskApiTest extends TestCase
         $this->postJson('/api/login', ['email' => $this->user->email, 'password' => 'password'])
             ->assertOk()->assertJsonMissingPath('user.password')->assertJsonMissingPath('user.remember_token');
     }
+
+    // ---------- Batch 9: token lifecycle ----------
+
+    public function test_expired_token_cannot_authenticate(): void
+    {
+        $token = $this->user->createToken('expiring');
+        // Backdate the token well beyond the configured expiration.
+        $token->accessToken->forceFill(['created_at' => now()->subDays(30)])->save();
+
+        Auth::forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$token->plainTextToken)
+            ->getJson('/api/tasks')->assertUnauthorized();
+    }
+
+    public function test_logout_revokes_only_the_current_token_other_tokens_still_work(): void
+    {
+        $current = $this->user->createToken('current')->plainTextToken;
+        $other = $this->user->createToken('other-device')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer '.$current)->postJson('/api/logout')->assertOk();
+
+        // Revoked token rejected; the user's other token still works.
+        Auth::forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$current)->getJson('/api/tasks')->assertUnauthorized();
+        Auth::forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$other)->getJson('/api/tasks')->assertOk();
+    }
+
+    public function test_prune_expired_removes_expired_tokens_and_keeps_valid_ones(): void
+    {
+        $expired = $this->user->createToken('old');
+        $expired->accessToken->forceFill(['expires_at' => now()->subDay()])->save();
+        $valid = $this->user->createToken('fresh');
+        $valid->accessToken->forceFill(['expires_at' => now()->addDay()])->save();
+
+        // --hours=0: prune anything already past its expires_at.
+        $this->artisan('sanctum:prune-expired --hours=0')->assertSuccessful();
+
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $expired->accessToken->id]);
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $valid->accessToken->id]);
+    }
 }

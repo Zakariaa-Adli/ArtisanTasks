@@ -92,6 +92,26 @@ curl http://localhost:8000/api/tasks \
 ```
 
 To revoke the current token: `POST /api/logout` (with the bearer header).
+Revoking only affects the token used for that request — other tokens
+(e.g. on a second device) keep working.
+
+#### Token expiration & cleanup (Batch 9)
+
+Tokens expire after **7 days** (`SANCTUM_EXPIRATION_MINUTES`, default
+10080). This bounds the damage if a token ever leaks: it stops working
+on its own instead of being valid forever. The trade-off is that API
+clients must log in again after 7 days. Expired tokens return
+`401 Unauthorized`.
+
+Expired token rows are pruned daily by Laravel's scheduler:
+
+```bash
+php artisan sanctum:prune-expired   # manual run, anytime
+```
+
+> Note: tokens issued before the Batch 9 expiry policy existed have no
+> stored expiry; they begin expiring 7 days after their creation /
+> last use, so existing API clients may need to log in once more.
 
 ### Endpoints
 
