@@ -53,6 +53,105 @@ In order to ensure that the Laravel community is welcoming to all, please review
 
 If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
 
+## REST API
+
+TaskFlow also exposes a stateless JSON API secured with
+[Laravel Sanctum](https://laravel.com/docs/sanctum) personal access tokens.
+The API is completely separate from the web (Blade) session authentication:
+web users keep logging in with sessions, API clients must send a bearer
+token on every request.
+
+### Getting a token
+
+Create an account in the web app first (`/register`), then exchange your
+credentials for a token:
+
+```bash
+curl -X POST http://localhost:8000/api/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com", "password": "your-password"}'
+```
+
+Response:
+
+```json
+{
+  "access_token": "1|aBcDeF...plaintext-token-shown-once...",
+  "token_type": "Bearer",
+  "user": { "id": 1, "name": "Your Name", "email": "you@example.com" }
+}
+```
+
+The plaintext token is shown **only once** — only its hash is stored.
+Keep it secret and send it in the `Authorization` header:
+
+```bash
+curl http://localhost:8000/api/tasks \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Accept: application/json"
+```
+
+To revoke the current token: `POST /api/logout` (with the bearer header).
+
+### Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/login` | Get a token (rate-limited) |
+| POST | `/api/logout` | Revoke current token |
+| GET | `/api/tasks` | List your tasks (`search`, `status`, `sort`, `direction`, `per_page`) |
+| POST | `/api/tasks` | Create a task (201) |
+| GET | `/api/tasks/{id}` | Show one of your tasks |
+| PUT / PATCH | `/api/tasks/{id}` | Update (PUT = full, PATCH = partial) |
+| DELETE | `/api/tasks/{id}` | Delete (204, no body) |
+
+Example create request:
+
+```bash
+curl -X POST http://localhost:8000/api/tasks \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Ship API", "status": "pending", "priority": "high", "due_date": "2026-12-20"}'
+```
+
+Response (201):
+
+```json
+{
+  "data": {
+    "id": 12,
+    "title": "Ship API",
+    "description": null,
+    "status": "pending",
+    "priority": "high",
+    "due_date": "2026-12-20",
+    "created_at": "2026-12-12T18:40:00+00:00",
+    "updated_at": "2026-12-12T18:40:00+00:00"
+  }
+}
+```
+
+### Status codes
+
+| Code | Meaning |
+|---|---|
+| 200 | Success (list, show, update, login, logout) |
+| 201 | Task created |
+| 204 | Task deleted (no response body) |
+| 401 | Missing or invalid token |
+| 403 | Task belongs to another user |
+| 404 | Task does not exist |
+| 422 | Validation failed (see `errors` object) |
+| 429 | Too many login attempts |
+
+All task endpoints only ever return **your own** tasks. A forged
+`user_id` in a request body is ignored — ownership always comes from the
+token. Run the API tests with:
+
+```bash
+php artisan test
+```
+
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
