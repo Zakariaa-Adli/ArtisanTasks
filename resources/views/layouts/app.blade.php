@@ -58,7 +58,17 @@
 
             <p class="text-sm font-medium text-slate-700" aria-hidden="true">@yield('page-title', 'Dashboard')</p>
 
-            <a href="{{ route('tasks.create') }}" class="ml-auto inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:px-4">
+            @auth
+                <div class="ml-auto flex items-center gap-3">
+                    <span class="hidden text-sm font-medium text-slate-600 md:block" title="Signed in as {{ auth()->user()->email }}">{{ auth()->user()->name }}</span>
+                    <form action="{{ route('logout') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Log out</button>
+                    </form>
+                </div>
+            @endauth
+
+            <a href="{{ route('tasks.create') }}" class="{{ auth()->check() ? '' : 'ml-auto ' }}inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:px-4">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
                 <span class="hidden sm:inline">New Task</span><span class="sm:hidden">New</span>
             </a>

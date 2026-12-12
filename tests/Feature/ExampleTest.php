@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,7 +19,7 @@ class ExampleTest extends TestCase
 
     public function test_tasks_page_loads_successfully(): void
     {
-        $response = $this->get('/tasks');
+        $response = $this->actingAs(User::factory()->create())->get('/tasks');
 
         $response->assertOk();
     }
