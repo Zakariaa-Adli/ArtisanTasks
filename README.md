@@ -1,61 +1,135 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# TaskFlow
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A personal task-management application built with **Laravel 13** (PHP 8.4),
+featuring a server-rendered Blade/Tailwind web UI **and** a stateless
+Sanctum-secured REST API — both backed by the same models, validation rules,
+and authorization policy.
 
-## About Laravel
+![Laravel](https://img.shields.io/badge/Laravel-13-red) ![PHP](https://img.shields.io/badge/PHP-8.4-blue) ![Tests](https://img.shields.io/badge/Tests-82%20passing-brightgreen)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Screenshots
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Dashboard | Create task | Sign in |
+|---|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Create task](docs/screenshots/task-create.png) | ![Sign in](docs/screenshots/login.png) |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+*Genuine captures of the running application (headless Chrome against a
+seeded demo account).*
 
-## Learning Laravel
+## Features
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- **Authentication** — register / login / logout with Laravel primitives:
+  bcrypt password hashing (`hashed` cast), `Password::defaults()` rules,
+  session regeneration on login, invalidation on logout, and per-email+IP
+  login throttling (5 attempts/minute, case-insensitive).
+- **Per-user task ownership** — every task belongs to a user. Web queries are
+  scoped via the `tasks()` relationship; single-task access is guarded by
+  `TaskPolicy`. Forged `user_id` values are ignored everywhere; legacy
+  unassigned tasks (`user_id = null`) remain inaccessible to everyone.
+- **Dashboard** — global statistics (one aggregate query over all of *your*
+  tasks), search, status filter, sorting with semantic priority/status
+  ordering and nulls-last due dates, and pagination (10/25/50 per page).
+- **REST API** — full task CRUD with Sanctum bearer tokens, JSON error
+  conventions, and the same ownership guarantees as the web UI.
+- **Token lifecycle** — API tokens expire 7 days after *creation* and
+  expired rows are pruned daily by the scheduler.
+- **Tests** — 82 feature tests (339 assertions) covering web CRUD, dashboard,
+  authentication, ownership isolation, API CRUD/auth, and security hardening
+  (rate limiting, CSRF, expiry, revocation, injection-resistant sorting).
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Technology stack
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+| Layer | Choice |
+|---|---|
+| Backend | Laravel 13 (`^13.17`), PHP 8.4 |
+| API auth | Laravel Sanctum `^4.5` (personal access tokens) |
+| Frontend | Blade + Tailwind CSS 4 (via Vite 8) |
+| Database | SQLite (local file; tests use in-memory SQLite via `phpunit.xml`) |
+| Testing | PHPUnit 12, Laravel feature tests |
 
-## Agentic Development
+## Architecture overview
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+Browser ──session cookie──▶ routes/web.php ──▶ TaskController ──┐
+                                                                  ├─▶ User::tasks() (scoped queries)
+API client ──bearer token─▶ routes/api.php ──▶ Api\TaskController┘        │
+        (Sanctum guard)              │  Form Requests (validation)        ▼
+                                     └─▶ TaskPolicy (authorize) ──▶ Task belongsTo User
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+- **Relationships:** `User hasMany Task`, `Task belongsTo User`
+  (`tasks.user_id` is a nullable FK with `nullOnDelete`; it is deliberately
+  *not* fillable — ownership always comes from the authenticated user).
+- **Web vs API:** `routes/web.php` serves HTML with session auth and
+  redirects (`auth` middleware). `routes/api.php` serves JSON with stateless
+  Sanctum bearer tokens (`auth:sanctum`); Sanctum's session-guard fallback is
+  disabled (`'guard' => []`) so a web session can never authenticate an API
+  request.
+- **Shared rules:** one `TaskPolicy` authorizes both surfaces; web and API
+  use identical validation rules and enum values
+  (`status: pending|in_progress|completed`, `priority: low|medium|high`).
 
-## Contributing
+## Quick start
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Requirements: PHP 8.4, Composer, Node.js/npm, SQLite (bundled with PHP).
 
-## Code of Conduct
+```bash
+git clone https://github.com/Zakariaa-Adli/ArtisanTasks.git
+cd ArtisanTasks
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+composer install
+cp .env.example .env
+php artisan key:generate
 
-## Security Vulnerabilities
+touch database/database.sqlite
+php artisan migrate          # creates users, tasks, personal_access_tokens, …
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+npm install
+npm run build
+
+php artisan serve            # http://localhost:8000
+```
+
+Register at `/register`, then manage your tasks at `/tasks`.
+
+> **Migrations note:** the schema is built by six migrations — the Laravel
+> defaults (`users`, `cache`, `jobs`), `create_tasks_table`,
+> `add_user_id_to_tasks_table`, and Sanctum's
+> `create_personal_access_tokens_table`. Run `php artisan migrate` on a fresh
+> database; never point it at a database you still need data from without a
+> backup.
+
+## Configuration
+
+All required settings live in `.env` (copied from `.env.example`); the
+defaults there work out of the box for local development:
+
+- `DB_CONNECTION=sqlite` — no database server to install.
+- `SESSION_DRIVER=database`, `CACHE_STORE=database` — backed by the same
+  SQLite file.
+- `SANCTUM_EXPIRATION_MINUTES` — optional; defaults to `10080` (7 days)
+  when unset. See [Token expiration](#token-expiration--cleanup).
+
+## Running the tests
+
+```bash
+php artisan test
+```
+
+Tests run against an isolated in-memory SQLite database (`phpunit.xml` sets
+`DB_DATABASE=:memory:`), so they never touch your local data. Current suite:
+**82 tests passed, 339 assertions**, including:
+
+- auth registration/login/logout + throttling,
+- web task CRUD, dashboard statistics, search/filter/sort/pagination,
+- cross-user isolation on every web and API surface,
+- API authentication, token expiry/revocation, pruning,
+- security hardening (CSRF protection, hashed passwords, forged `user_id`,
+  injection-resistant sort parameters).
 
 ## REST API
 
-TaskFlow also exposes a stateless JSON API secured with
+TaskFlow exposes a stateless JSON API secured with
 [Laravel Sanctum](https://laravel.com/docs/sanctum) personal access tokens.
 The API is completely separate from the web (Blade) session authentication:
 web users keep logging in with sessions, API clients must send a bearer
@@ -95,29 +169,31 @@ To revoke the current token: `POST /api/logout` (with the bearer header).
 Revoking only affects the token used for that request — other tokens
 (e.g. on a second device) keep working.
 
-#### Token expiration & cleanup (Batch 9)
+#### Token expiration & cleanup
 
-Tokens expire after **7 days** (`SANCTUM_EXPIRATION_MINUTES`, default
-10080). This bounds the damage if a token ever leaks: it stops working
-on its own instead of being valid forever. The trade-off is that API
-clients must log in again after 7 days. Expired tokens return
+Tokens expire **7 days after they are created** (`created_at` +
+`SANCTUM_EXPIRATION_MINUTES`, default 10080 minutes). This is a fixed
+lifetime, *not* a sliding inactivity window: using a token does not extend
+it, and tokens issued before the expiry policy existed expire 7 days after
+their creation too. This bounds the damage if a token ever leaks — it stops
+working on its own instead of being valid forever. The trade-off is that
+API clients must log in again after 7 days. Expired tokens return
 `401 Unauthorized`.
 
-Expired token rows are pruned daily by Laravel's scheduler:
+Expired token rows are pruned daily by Laravel's scheduler
+(`routes/console.php` schedules `sanctum:prune-expired`, which by default
+retains tokens that expired within the last 24 hours):
 
 ```bash
 php artisan sanctum:prune-expired   # manual run, anytime
+php artisan schedule:list           # verify the daily schedule
 ```
-
-> Note: tokens issued before the Batch 9 expiry policy existed have no
-> stored expiry; they begin expiring 7 days after their creation /
-> last use, so existing API clients may need to log in once more.
 
 ### Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/login` | Get a token (rate-limited) |
+| POST | `/api/login` | Get a token (rate-limited: 5 failures/minute per email+IP) |
 | POST | `/api/logout` | Revoke current token |
 | GET | `/api/tasks` | List your tasks (`search`, `status`, `sort`, `direction`, `per_page`) |
 | POST | `/api/tasks` | Create a task (201) |
@@ -158,7 +234,7 @@ Response (201):
 | 200 | Success (list, show, update, login, logout) |
 | 201 | Task created |
 | 204 | Task deleted (no response body) |
-| 401 | Missing or invalid token |
+| 401 | Missing, invalid, revoked, or expired token |
 | 403 | Task belongs to another user |
 | 404 | Task does not exist |
 | 422 | Validation failed (see `errors` object) |
@@ -166,12 +242,53 @@ Response (201):
 
 All task endpoints only ever return **your own** tasks. A forged
 `user_id` in a request body is ignored — ownership always comes from the
-token. Run the API tests with:
+token.
 
-```bash
-php artisan test
+## Authentication & security overview
+
+- **Web:** session auth with bcrypt passwords, `Password::defaults()`,
+  session regeneration on login and invalidation on logout, CSRF tokens on
+  every form, generic "invalid credentials" errors (never reveals whether an
+  account exists), and login throttling keyed by lower-cased email + IP.
+- **API:** Sanctum bearer tokens (hashed at rest, shown once, never logged),
+  7-day expiry from creation, per-token revocation on logout, login
+  throttling, and JSON-only error responses.
+- **Authorization:** `TaskPolicy` + relationship-scoped queries on both
+  surfaces; `user_id` is not mass-assignable; sort columns/directions use
+  strict whitelists (invalid values safely fall back — never interpolated
+  into SQL); pagination sizes are restricted to 10/25/50.
+- **Dependencies:** `composer audit` reports no known advisories at the time
+  of writing.
+
+## Project structure
+
 ```
+app/Http/Controllers/        Web TaskController, Auth/*, Api/{Auth,Task}Controller
+app/Http/Requests/           StoreTaskRequest, UpdateTaskRequest (API validation)
+app/Http/Resources/          TaskResource, UserResource (JSON shape — no secrets)
+app/Models/                  User (hasMany tasks, HasApiTokens), Task (belongsTo user)
+app/Policies/                TaskPolicy
+database/migrations/         users, tasks (+user_id FK), personal_access_tokens, …
+docs/screenshots/            Genuine UI captures used above
+routes/web.php  routes/api.php  routes/auth.php  routes/console.php (scheduler)
+tests/Feature/               Auth, Task CRUD/dashboard, ownership, API, security
+```
+
+## Known limitations
+
+- **Local-only by default:** SQLite + `php artisan serve`. Deploying
+  publicly requires HTTPS (`SESSION_SECURE_COOKIE=true`) and a scheduler
+  cron entry (`php artisan schedule:run` every minute) for token pruning.
+- **No email verification or password reset flow** — out of scope for this
+  portfolio project.
+- **API tokens have no scopes/abilities** — every token can do everything
+  its owner can (fine for a single-user personal API).
+- **No global API rate limit** beyond login throttling on the API surface.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT. Application code is provided for portfolio/educational purposes;
+third-party components remain under their respective licenses.
+
+
+

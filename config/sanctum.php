@@ -53,14 +53,15 @@ return [
     */
 
     /*
-    | Batch 9 policy: tokens expire after 7 days (10,080 minutes).
-    | Trade-off: a leaked token stops working within a week instead of
-    | forever, at the cost of the client having to log in again after
-    | 7 days. Existing tokens issued before this change have no
-    | expires_at value; config expiration overrides it, so they also
-    | begin expiring 7 days after their last_used_at/creation — users
-    | may need to obtain a new token once. Expired rows are removed
-    | with: php artisan sanctum:prune-expired (scheduled daily below).
+    | Batch 9 policy: tokens expire 7 days (10,080 minutes) after
+    | their CREATION (created_at) — a fixed lifetime, not a sliding
+    | inactivity window: using a token does not extend it. Trade-off:
+    | a leaked token stops working within a week instead of forever,
+    | at the cost of clients logging in again after 7 days. Tokens
+    | issued before this change have no expires_at, but config
+    | expiration is checked against created_at, so they expire 7 days
+    | after creation too. Expired rows are pruned by the scheduled
+    | `sanctum:prune-expired` command (see routes/console.php).
     */
     'expiration' => env('SANCTUM_EXPIRATION_MINUTES', 10080),
 
