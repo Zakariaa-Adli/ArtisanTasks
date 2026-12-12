@@ -287,8 +287,9 @@ tests/Feature/               Auth, Task CRUD/dashboard, ownership, API, security
 
 ## License
 
-MIT. Application code is provided for portfolio/educational purposes;
-third-party components remain under their respective licenses.
+No `LICENSE` file is currently included in this repository. The application
+code is provided for portfolio/educational presentation; third-party
+components remain under their respective licenses.
 
 
 
