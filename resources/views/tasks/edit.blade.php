@@ -1,62 +1,23 @@
+@extends('layouts.app')
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Edit Task - TaskFlow</title>
-</head>
-<body>
+@section('title', 'Edit Task · ' . config('app.name', 'TaskFlow'))
+@section('page-title', 'Edit Task')
 
-    <h1>Edit Task</h1>
+@section('content')
+    <div class="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div class="min-w-0">
+            <h1 class="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Edit Task</h1>
+            <p class="mt-1 truncate text-sm text-slate-500">{{ $task->title }}</p>
+        </div>
+        <a href="{{ route('tasks.show', $task) }}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">View Details</a>
+    </div>
 
-    @if ($errors->any())
-        <ul>
-            @foreach ($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    @endif
-
-    <form action="{{ route('tasks.update', $task) }}" method="POST">
-        @csrf
-        @method('PUT')
-
-        <label>Title</label>
-        <input
-            type="text"
-            name="title"
-            value="{{ old('title', $task->title) }}"
-            required
-        >
-
-        <label>Description</label>
-        <textarea name="description">{{ old('description', $task->description) }}</textarea>
-
-        <label>Status</label>
-        <select name="status">
-            <option value="pending" @selected(old('status', $task->status) === 'pending')>Pending</option>
-            <option value="in_progress" @selected(old('status', $task->status) === 'in_progress')>In Progress</option>
-            <option value="completed" @selected(old('status', $task->status) === 'completed')>Completed</option>
-        </select>
-
-        <label>Priority</label>
-        <select name="priority">
-            <option value="low" @selected(old('priority', $task->priority) === 'low')>Low</option>
-            <option value="medium" @selected(old('priority', $task->priority) === 'medium')>Medium</option>
-            <option value="high" @selected(old('priority', $task->priority) === 'high')>High</option>
-        </select>
-
-        <label>Due Date</label>
-        <input
-            type="date"
-            name="due_date"
-            value="{{ old('due_date', $task->due_date?->format('Y-m-d')) }}"
-        >
-
-        <button type="submit">Update Task</button>
-    </form>
-
-    <a href="{{ route('tasks.index') }}">Back to Tasks</a>
-
-</body>
-</html>
+    <div class="max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        @include('tasks.partials.task-form', [
+            'task' => $task,
+            'formAction' => route('tasks.update', $task),
+            'isEdit' => true,
+            'submitLabel' => 'Update Task',
+        ])
+    </div>
+@endsection

@@ -1,57 +1,20 @@
+@extends('layouts.app')
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Create Task - TaskFlow</title>
-</head>
-<body>
+@section('title', 'Create Task · ' . config('app.name', 'TaskFlow'))
+@section('page-title', 'Create Task')
 
-    <h1>Create New Task</h1>
+@section('content')
+    <div class="mb-8">
+        <h1 class="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Create New Task</h1>
+        <p class="mt-1 text-sm text-slate-500">Add a new task and organize your work.</p>
+    </div>
 
-    @if ($errors->any())
-        <ul>
-            @foreach ($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    @endif
-
-    <form action="{{ route('tasks.store') }}" method="POST">
-        @csrf
-
-        <label>Title</label>
-        <input
-            type="text"
-            name="title"
-            value="{{ old('title') }}"
-            required
-        >
-
-        <label>Description</label>
-        <textarea name="description">{{ old('description') }}</textarea>
-
-        <label>Status</label>
-        <select name="status">
-            <option value="pending">Pending</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
-        </select>
-
-        <label>Priority</label>
-        <select name="priority">
-            <option value="low">Low</option>
-            <option value="medium" selected>Medium</option>
-            <option value="high">High</option>
-        </select>
-
-        <label>Due Date</label>
-        <input type="date" name="due_date" value="{{ old('due_date') }}">
-
-        <button type="submit">Save Task</button>
-    </form>
-
-    <a href="{{ route('tasks.index') }}">Back to Tasks</a>
-
-</body>
-</html>
+    <div class="max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        @include('tasks.partials.task-form', [
+            'task' => null,
+            'formAction' => route('tasks.store'),
+            'isEdit' => false,
+            'submitLabel' => 'Save Task',
+        ])
+    </div>
+@endsection
