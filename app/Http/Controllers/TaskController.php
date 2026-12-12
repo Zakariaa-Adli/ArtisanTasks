@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Task;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 
 class TaskController extends Controller
 {
+    // Laravel 13's base Controller no longer includes this trait.
+    use AuthorizesRequests;
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -14,9 +17,11 @@ class TaskController extends Controller
             'status' => 'nullable|in:pending,in_progress,completed',
         ]);
 
-        // Global statistics: one aggregate query over ALL tasks, computed
-        // before/independently of any search, filter, sort or pagination.
-        $statsRow = Task::query()
+        // Global statistics: one aggregate query over ALL of the current
+        // user's tasks, computed before/independently of any search, filter,
+        // sort or pagination. Scoped via the tasks() relationship, so other
+        // users' tasks (and unassigned legacy tasks) are never counted.
+        $statsRow = $request->user()->tasks()
             ->selectRaw("COUNT(*) as total,
                 COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) as pending,
                 COALESCE(SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END), 0) as in_progress,
@@ -30,7 +35,7 @@ class TaskController extends Controller
             'completed' => (int) $statsRow->completed,
         ];
 
-        $query = Task::query();
+        $query = $request->user()->tasks();
 
         if (!empty($validated['search'])) {
             $search = $validated['search'];
@@ -84,6 +89,8 @@ class TaskController extends Controller
 
     public function create()
     {
+        $this->authorize('create', Task::class);
+
         return view('tasks.create');
     }
 
@@ -97,7 +104,11 @@ class TaskController extends Controller
             'due_date' => 'nullable|date',
         ]);
 
-        Task::create($validated);
+        $this->authorize('create', Task::class);
+
+        // Owner always comes from the session, never from submitted input
+        // (user_id is not fillable and not part of the validated data).
+        $request->user()->tasks()->create($validated);
 
         return redirect()
             ->route('tasks.index')
@@ -106,11 +117,15 @@ class TaskController extends Controller
 
     public function show(Task $task)
     {
+        $this->authorize('view', $task);
+
         return view('tasks.show', compact('task'));
     }
 
     public function edit(Task $task)
     {
+        $this->authorize('update', $task);
+
         return view('tasks.edit', compact('task'));
     }
 
@@ -124,6 +139,8 @@ class TaskController extends Controller
             'due_date' => 'nullable|date',
         ]);
 
+        $this->authorize('update', $task);
+
         $task->update($validated);
 
         return redirect()
@@ -133,6 +150,8 @@ class TaskController extends Controller
 
     public function destroy(Task $task)
     {
+        $this->authorize('delete', $task);
+
         $task->delete();
 
         return redirect()

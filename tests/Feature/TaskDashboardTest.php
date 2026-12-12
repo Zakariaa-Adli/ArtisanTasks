@@ -11,16 +11,19 @@ class TaskDashboardTest extends TestCase
 {
     use RefreshDatabase;
 
+    private User $user;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->actingAs(User::factory()->create());
+        $this->user = User::factory()->create();
+        $this->actingAs($this->user);
     }
 
     private function makeTask(array $overrides = []): Task
     {
-        return Task::create(array_merge([
+        return $this->user->tasks()->create(array_merge([
             'title' => 'Task',
             'description' => null,
             'status' => 'pending',
