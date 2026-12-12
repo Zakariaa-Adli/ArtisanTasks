@@ -14,6 +14,22 @@ class TaskController extends Controller
             'status' => 'nullable|in:pending,in_progress,completed',
         ]);
 
+        // Global statistics: one aggregate query over ALL tasks, computed
+        // before/independently of any search, filter, sort or pagination.
+        $statsRow = Task::query()
+            ->selectRaw("COUNT(*) as total,
+                COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) as pending,
+                COALESCE(SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END), 0) as in_progress,
+                COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as completed")
+            ->first();
+
+        $stats = [
+            'total' => (int) $statsRow->total,
+            'pending' => (int) $statsRow->pending,
+            'in_progress' => (int) $statsRow->in_progress,
+            'completed' => (int) $statsRow->completed,
+        ];
+
         $query = Task::query();
 
         if (!empty($validated['search'])) {
@@ -29,9 +45,41 @@ class TaskController extends Controller
             $query->where('status', $validated['status']);
         }
 
-        $tasks = $query->latest()->get();
+        // Sorting: explicit whitelist only. Raw user input is never used as a
+        // column name; invalid values safely fall back to the defaults.
+        $sortableColumns = ['title', 'status', 'priority', 'due_date', 'created_at'];
+        $sort = in_array($request->query('sort'), $sortableColumns, true)
+            ? $request->query('sort')
+            : 'created_at';
 
-        return view('tasks.index', compact('tasks'));
+        $direction = in_array($request->query('direction'), ['asc', 'desc'], true)
+            ? $request->query('direction')
+            : ($sort === 'created_at' ? 'desc' : 'asc');
+
+        if ($sort === 'priority') {
+            // Semantic order: low < medium < high (not alphabetical).
+            $query->orderByRaw("CASE priority WHEN 'low' THEN 1 WHEN 'medium' THEN 2 WHEN 'high' THEN 3 ELSE 4 END {$direction}");
+        } elseif ($sort === 'status') {
+            // Workflow order: pending < in_progress < completed.
+            $query->orderByRaw("CASE status WHEN 'pending' THEN 1 WHEN 'in_progress' THEN 2 WHEN 'completed' THEN 3 ELSE 4 END {$direction}");
+        } elseif ($sort === 'due_date') {
+            // Tasks without a due date always sort last.
+            $query->orderByRaw('due_date IS NULL ASC')
+                ->orderBy('due_date', $direction);
+        } else {
+            $query->orderBy($sort, $direction);
+        }
+
+        // Deterministic secondary key so pagination is stable across pages.
+        $query->orderByDesc('id');
+
+        $perPage = in_array($request->query('per_page'), ['10', '25', '50'], true)
+            ? (int) $request->query('per_page')
+            : 10;
+
+        $tasks = $query->paginate($perPage)->withQueryString();
+
+        return view('tasks.index', compact('tasks', 'stats', 'sort', 'direction'));
     }
 
     public function create()

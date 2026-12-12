@@ -5,13 +5,28 @@
 
 @section('content')
     @php
-        // Counts are derived from the already-filtered collection passed by
-        // TaskController@index, so no controller/database change is needed.
-        $totalTasks = $tasks->count();
-        $pendingTasks = $tasks->where('status', 'pending')->count();
-        $inProgressTasks = $tasks->where('status', 'in_progress')->count();
-        $completedTasks = $tasks->where('status', 'completed')->count();
+        // Global statistics come from TaskController@index (aggregate query
+        // over ALL tasks) and never change with search/filter/sort/pagination.
+        $totalTasks = $stats['total'];
+        $pendingTasks = $stats['pending'];
+        $inProgressTasks = $stats['in_progress'];
+        $completedTasks = $stats['completed'];
         $isFiltered = request()->filled('search') || request()->filled('status');
+
+        // Sort link helper: toggles direction when clicking the active column,
+        // and preserves search/status/per_page (page resets to 1).
+        $sortLink = function (string $column, string $label) use ($sort, $direction) {
+            $nextDirection = ($sort === $column && $direction === 'asc') ? 'desc' : 'asc';
+            $indicator = $sort === $column ? ($direction === 'asc' ? ' ↑' : ' ↓') : '';
+            $url = route('tasks.index', array_filter([
+                'search' => request('search'),
+                'status' => request('status'),
+                'per_page' => request('per_page'),
+                'sort' => $column,
+                'direction' => $nextDirection,
+            ], fn ($v) => $v !== null && $v !== ''));
+            return '<a href="' . e($url) . '" class="hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600">' . e($label . $indicator) . '</a>';
+        };
     @endphp
 
     <div class="flex flex-wrap items-end justify-between gap-4">
@@ -41,9 +56,9 @@
     </section>
 
 
-    {{-- Search & filter (unchanged GET params: search, status) --}}
+    {{-- Search & filter (GET params: search, status, sort, direction, per_page) --}}
     <section aria-label="Search and filter tasks" class="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <form action="{{ route('tasks.index') }}" method="GET" class="grid grid-cols-1 gap-3 md:grid-cols-[1fr_220px_auto_auto] md:items-end">
+        <form action="{{ route('tasks.index') }}" method="GET" class="grid grid-cols-1 gap-3 md:grid-cols-[1fr_200px_160px_auto_auto] md:items-end">
             <div>
                 <label for="task-search" class="mb-1.5 block text-sm font-medium text-slate-700">Search tasks</label>
                 <input id="task-search" type="search" name="search" placeholder="Search by title or description…"
@@ -59,6 +74,17 @@
                     <option value="completed" @selected(request('status') === 'completed')>Completed</option>
                 </select>
             </div>
+            <div>
+                <label for="task-sort" class="mb-1.5 block text-sm font-medium text-slate-700">Sort by</label>
+                <select id="task-sort" name="sort" class="block w-full rounded-lg border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-600/20">
+                    <option value="created_at" @selected($sort === 'created_at')>Newest first</option>
+                    <option value="title" @selected($sort === 'title')>Title</option>
+                    <option value="status" @selected($sort === 'status')>Status</option>
+                    <option value="priority" @selected($sort === 'priority')>Priority</option>
+                    <option value="due_date" @selected($sort === 'due_date')>Due date</option>
+                </select>
+            </div>
+            <input type="hidden" name="direction" value="{{ $direction }}">
             <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Search / Filter</button>
             <a href="{{ route('tasks.index') }}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600">Clear</a>
         </form>
@@ -109,10 +135,10 @@
                     <caption class="sr-only">All tasks with status, priority, due date and actions</caption>
                     <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <tr>
-                            <th scope="col" class="px-6 py-3.5">Task</th>
-                            <th scope="col" class="px-4 py-3.5">Status</th>
-                            <th scope="col" class="px-4 py-3.5">Priority</th>
-                            <th scope="col" class="px-4 py-3.5">Due Date</th>
+                            <th scope="col" class="px-6 py-3.5">{!! $sortLink('title', 'Task') !!}</th>
+                            <th scope="col" class="px-4 py-3.5">{!! $sortLink('status', 'Status') !!}</th>
+                            <th scope="col" class="px-4 py-3.5">{!! $sortLink('priority', 'Priority') !!}</th>
+                            <th scope="col" class="px-4 py-3.5">{!! $sortLink('due_date', 'Due Date') !!}</th>
                             <th scope="col" class="px-6 py-3.5 text-right">Actions</th>
                         </tr>
                     </thead>
@@ -148,6 +174,17 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+        @endif
+
+        @if ($tasks->total() > 0)
+            <div class="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-4 py-4 sm:flex-row sm:px-6">
+                <p class="text-sm text-slate-500" aria-live="polite">
+                    Showing {{ $tasks->firstItem() }}–{{ $tasks->lastItem() }} of {{ $tasks->total() }} tasks
+                </p>
+                <nav aria-label="Task pages">
+                    {{ $tasks->links() }}
+                </nav>
             </div>
         @endif
     </section>
